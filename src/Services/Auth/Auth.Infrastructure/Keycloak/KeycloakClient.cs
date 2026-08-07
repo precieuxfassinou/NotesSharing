@@ -19,24 +19,36 @@ public class KeycloakClient : IKeycloakClient
     }
 
     // Échange login/mot de passe contre un token (grant OAuth "password")
-    public async Task<TokenResponse> LoginAsync(string username, string password, CancellationToken ct = default)
-    {
-        var url = $"{_options.ServerUrl}/realms/{_options.Realm}/protocol/openid-connect/token";
-
-        var form = new FormUrlEncodedContent(new Dictionary<string, string>
+    public Task<TokenResponse> LoginAsync(string username, string password, CancellationToken ct = default) =>
+        RequestTokenAsync(new Dictionary<string, string>
         {
             ["grant_type"] = "password",
             ["client_id"] = _options.ClientId,
             ["client_secret"] = _options.ClientSecret,
             ["username"] = username,
             ["password"] = password
-        });
+        }, "Login refusé par Keycloak", ct);
 
-        var response = await _http.PostAsync(url, form, ct);
+    // Échange un refresh_token contre un nouveau jeu de jetons (grant "refresh_token")
+    public Task<TokenResponse> RefreshAsync(string refreshToken, CancellationToken ct = default) =>
+        RequestTokenAsync(new Dictionary<string, string>
+        {
+            ["grant_type"] = "refresh_token",
+            ["client_id"] = _options.ClientId,
+            ["client_secret"] = _options.ClientSecret,
+            ["refresh_token"] = refreshToken
+        }, "Rafraîchissement refusé par Keycloak", ct);
+
+    private async Task<TokenResponse> RequestTokenAsync(Dictionary<string, string> form, string errorPrefix, CancellationToken ct)
+    {
+        var url = $"{_options.ServerUrl}/realms/{_options.Realm}/protocol/openid-connect/token";
+        using var content = new FormUrlEncodedContent(form);
+
+        var response = await _http.PostAsync(url, content, ct);
         if (!response.IsSuccessStatusCode)
         {
             var error = await response.Content.ReadAsStringAsync(ct);
-            throw new InvalidOperationException($"Login refusé par Keycloak ({(int)response.StatusCode}) : {error}");
+            throw new InvalidOperationException($"{errorPrefix} ({(int)response.StatusCode}) : {error}");
         }
 
         var json = await response.Content.ReadAsStringAsync(ct);
