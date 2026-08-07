@@ -30,10 +30,18 @@
   </Folder>
   <Folder Name="/Éléments de solution/">
     <File Path="docker-compose.yml" />
+    <File Path="README.md" />
     <File Path=".dockerignore" />
+    <File Path=".gitignore" />
   </Folder>
   <Folder Name="/docs/">
     <File Path="docs/RTO-RPO.md" />
+  </Folder>
+  <Folder Name="/kong/">
+    <File Path="kong/kong.yml" />
+  </Folder>
+  <Folder Name="/keycloak-import/">
+    <File Path="keycloak-import/notesharing-realm.json" />
   </Folder>
   <Folder Name="/scripts/">
     <File Path="scripts/backup.ps1" />

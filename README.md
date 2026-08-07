@@ -90,7 +90,8 @@ Au premier démarrage sur une machine neuve, tout se met en place automatiquemen
 | Service | Adresse | Identifiants |
 |---|---|---|
 | **Application** (frontend) | http://localhost:8090 | `etudiant1` / `etudiant1` |
-| API Gateway | http://localhost:8000 | — |
+| API Gateway (Kong) | http://localhost:8000 | — |
+| Kong Manager (interface de la gateway, lecture seule) | http://localhost:8002 | — |
 | Console d'administration Keycloak | http://localhost:8080 | `admin` / `admin` |
 | Kibana (visualisation des logs) | http://localhost:5601 | — |
 | Console MinIO (fichiers stockés) | http://localhost:9101 | `minioadmin` / `minioadmin` |
@@ -153,9 +154,10 @@ Sauvegarder les bases PostgreSQL et les fiches MinIO dans un dossier horodaté :
 Restaurer depuis une sauvegarde :
 
 ```powershell
-.\scripts\restore.ps1 -Backup .\backups\AAAAMMJJ-HHMMSS
-./scripts/restore.sh ./backups/AAAAMMJJ-HHMMSS
-docker compose restart keycloak      # après restauration de la base Keycloak
+.\scripts\restore.ps1 -Backup .\backups\AAAAMMJJ-HHMMSS     # Windows
+./scripts/restore.sh ./backups/AAAAMMJJ-HHMMSS              # Linux / macOS
+
+docker compose restart keycloak      # obligatoire après restauration de la base Keycloak
 ```
 
 ---
