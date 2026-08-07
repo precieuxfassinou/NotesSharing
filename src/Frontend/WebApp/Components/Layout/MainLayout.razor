@@ -1,0 +1,40 @@
+@inherits LayoutComponentBase
+@inject ApiClient Api
+@inject NavigationManager Nav
+
+<div class="page">
+    <header class="masthead">
+        <a class="wordmark" href="@(Api.IsAuthenticated ? "/notes" : "/")">Cahier</a>
+        <nav class="masthead-nav">
+            @if (Api.IsAuthenticated)
+            {
+                <NavLink class="nav-link" href="/notes">Notes</NavLink>
+                <NavLink class="nav-link" href="/matieres">Matières</NavLink>
+                <span class="who">@Api.Username</span>
+                <button class="link-btn" @onclick="Logout">Se déconnecter</button>
+            }
+        </nav>
+    </header>
+
+    <main class="content">
+        @Body
+    </main>
+
+    <footer class="colophon">
+        Plateforme de partage de notes de cours — projet M1 ISI · ASP.NET Core, microservices Onion, passerelle YARP
+    </footer>
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Api.IsAuthenticated)
+            await Api.TryRestoreAsync();
+    }
+
+    private async Task Logout()
+    {
+        await Api.LogoutAsync();
+        Nav.NavigateTo("/");
+    }
+}

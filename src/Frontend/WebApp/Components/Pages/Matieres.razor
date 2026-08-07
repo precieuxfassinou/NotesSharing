@@ -1,0 +1,87 @@
+@page "/matieres"
+@inject ApiClient Api
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>Matières — Cahier</PageTitle>
+
+@if (Api.IsAuthenticated)
+{
+    <p class="eyebrow">Parcourir</p>
+
+    @if (loading)
+    {
+        <h2 class="compose-title">Matières</h2>
+        <p class="muted">Chargement…</p>
+    }
+    else if (notes.Count == 0)
+    {
+        <h2 class="compose-title">Matières</h2>
+        <p class="muted">Aucune note pour l'instant.</p>
+    }
+    else if (selected is null)
+    {
+        <h2 class="compose-title">Matières</h2>
+        <ul class="subject-list">
+            @foreach (var group in Groups)
+            {
+                <li>
+                    <button class="subject-row" @onclick="@(() => selected = group.Key)">
+                        <span class="subject-row-name">@group.Key</span>
+                        <span class="count">@group.Count()</span>
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+    else
+    {
+        <button class="link-btn back" @onclick="@(() => selected = null)">← Toutes les matières</button>
+        <h2 class="compose-title">@selected</h2>
+
+        <ol class="entries">
+            @foreach (var n in notes.Where(n => n.Subject == selected))
+            {
+                <li class="entry">
+                    <h3 class="entry-title">@n.Title</h3>
+                    <p class="entry-desc">@n.Description</p>
+                    <div class="entry-meta">@n.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy · HH:mm")</div>
+                    @if (!string.IsNullOrEmpty(n.FileId))
+                    {
+                        <button class="fiche-btn" @onclick="() => Download(n.FileId!)">Télécharger la fiche</button>
+                    }
+                </li>
+            }
+        </ol>
+    }
+}
+
+@code {
+    private List<ApiClient.NoteDto> notes = new();
+    private string? selected;
+    private bool loading = true;
+
+    private IEnumerable<IGrouping<string, ApiClient.NoteDto>> Groups =>
+        notes.GroupBy(n => n.Subject).OrderBy(g => g.Key);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Api.TryRestoreAsync();
+        if (!Api.IsAuthenticated)
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
+        notes = await Api.GetNotesAsync();
+        loading = false;
+    }
+
+    private async Task Download(string fileId)
+    {
+        var file = await Api.DownloadFileAsync(fileId);
+        if (file is null)
+            return;
+        var base64 = Convert.ToBase64String(file.Bytes);
+        await JS.InvokeVoidAsync("saveFile", file.FileName, file.ContentType, base64);
+    }
+}

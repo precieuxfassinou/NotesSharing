@@ -1,0 +1,15 @@
+# Build .NET
+**/bin/
+**/obj/
+*.user
+
+# Visual Studio / Rider
+.vs/
+.idea/
+
+# Sauvegardes générées localement (ne pas versionner)
+backups/
+
+# Divers OS
+.DS_Store
+Thumbs.db

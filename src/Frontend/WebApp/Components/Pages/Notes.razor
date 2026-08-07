@@ -1,0 +1,159 @@
+@page "/notes"
+@inject ApiClient Api
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>Notes — Cahier</PageTitle>
+
+@if (Api.IsAuthenticated)
+{
+    <section class="compose">
+        <p class="eyebrow">Déposer</p>
+        <h2 class="compose-title">Nouvelle note</h2>
+
+        <div class="field">
+            <label for="t">Titre</label>
+            <input id="t" @bind="title" @bind:event="oninput" />
+        </div>
+        <div class="field">
+            <label for="s">Matière</label>
+            <input id="s" @bind="subject" @bind:event="oninput" />
+        </div>
+        <div class="field">
+            <label for="d">Description</label>
+            <textarea id="d" rows="3" @bind="description" @bind:event="oninput"></textarea>
+        </div>
+        <div class="field">
+            <label>Fiche de cours <span class="opt">(optionnel — PDF, image…)</span></label>
+            <InputFile OnChange="OnFileSelected" />
+            @if (selectedFile is not null)
+            {
+                <span class="filehint">@selectedFile.Name — @FormatSize(selectedFile.Size)</span>
+            }
+        </div>
+
+        @if (composeError is not null)
+        {
+            <p class="notice notice-error">@composeError</p>
+        }
+
+        <button class="btn" @onclick="Add"
+                disabled="@(busy || string.IsNullOrWhiteSpace(title))">
+            @(busy ? "Envoi…" : "Publier la note")
+        </button>
+    </section>
+
+    <section class="index">
+        <div class="index-head">
+            <h2 class="index-title">Notes déposées</h2>
+            <span class="count">@notes.Count</span>
+        </div>
+
+        @if (loading)
+        {
+            <p class="muted">Chargement…</p>
+        }
+        else if (notes.Count == 0)
+        {
+            <p class="muted">Aucune note pour l'instant. Déposez la première.</p>
+        }
+        else
+        {
+            <ol class="entries">
+                @foreach (var n in notes)
+                {
+                    <li class="entry">
+                        <div class="entry-subject">@n.Subject</div>
+                        <h3 class="entry-title">@n.Title</h3>
+                        <p class="entry-desc">@n.Description</p>
+                        <div class="entry-meta">@n.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy · HH:mm")</div>
+                        @if (!string.IsNullOrEmpty(n.FileId))
+                        {
+                            <button class="fiche-btn" @onclick="() => Download(n.FileId!)">Télécharger la fiche</button>
+                        }
+                    </li>
+                }
+            </ol>
+        }
+    </section>
+}
+
+@code {
+    private List<ApiClient.NoteDto> notes = new();
+    private string title = "";
+    private string subject = "";
+    private string description = "";
+    private IBrowserFile? selectedFile;
+    private string? composeError;
+    private bool loading = true;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Api.TryRestoreAsync();
+        if (!Api.IsAuthenticated)
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        loading = true;
+        notes = await Api.GetNotesAsync();
+        loading = false;
+    }
+
+    private void OnFileSelected(InputFileChangeEventArgs e) => selectedFile = e.File;
+
+    private async Task Add()
+    {
+        composeError = null;
+        busy = true;
+
+        string? fileId = null;
+        if (selectedFile is not null)
+        {
+            await using var stream = selectedFile.OpenReadStream(maxAllowedSize: 15 * 1024 * 1024);
+            fileId = await Api.UploadFileAsync(stream, selectedFile.Name, selectedFile.ContentType);
+            if (fileId is null)
+            {
+                busy = false;
+                composeError = "Le téléversement de la fiche a échoué.";
+                return;
+            }
+        }
+
+        var ok = await Api.CreateNoteAsync(title, subject, description, fileId);
+        busy = false;
+
+        if (ok)
+        {
+            title = subject = description = "";
+            selectedFile = null;
+            await Load();
+        }
+        else
+        {
+            composeError = "La note n'a pas pu être enregistrée.";
+        }
+    }
+
+    private async Task Download(string fileId)
+    {
+        var file = await Api.DownloadFileAsync(fileId);
+        if (file is null)
+            return;
+        var base64 = Convert.ToBase64String(file.Bytes);
+        await JS.InvokeVoidAsync("saveFile", file.FileName, file.ContentType, base64);
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} o";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:0.#} Ko";
+        return $"{bytes / (1024.0 * 1024):0.#} Mo";
+    }
+}

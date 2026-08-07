@@ -1,0 +1,61 @@
+@page "/"
+@inject ApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>Connexion — Cahier</PageTitle>
+
+<section class="auth">
+    <p class="eyebrow">Accès</p>
+    <h1 class="auth-title">Se connecter</h1>
+    <p class="auth-lede">Entrez vos identifiants pour consulter et déposer des notes de cours.</p>
+
+    <div class="field">
+        <label for="u">Identifiant</label>
+        <input id="u" @bind="username" @bind:event="oninput" autocomplete="username" />
+    </div>
+    <div class="field">
+        <label for="p">Mot de passe</label>
+        <input id="p" type="password" @bind="password" @bind:event="oninput"
+               autocomplete="current-password" @onkeydown="OnKey" />
+    </div>
+
+    @if (error is not null)
+    {
+        <p class="notice notice-error">@error</p>
+    }
+
+    <button class="btn" @onclick="DoLogin" disabled="@busy">@(busy ? "Connexion…" : "Entrer")</button>
+</section>
+
+@code {
+    private string username = "";
+    private string password = "";
+    private string? error;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Api.TryRestoreAsync();
+        if (Api.IsAuthenticated)
+            Nav.NavigateTo("/notes");
+    }
+
+    private async Task DoLogin()
+    {
+        error = null;
+        busy = true;
+        var ok = await Api.LoginAsync(username, password);
+        busy = false;
+
+        if (ok)
+            Nav.NavigateTo("/notes");
+        else
+            error = "Identifiants refusés. Vérifiez le nom et le mot de passe.";
+    }
+
+    private async Task OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await DoLogin();
+    }
+}

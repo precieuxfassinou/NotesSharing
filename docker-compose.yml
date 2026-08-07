@@ -1,0 +1,207 @@
+services:
+  notes-db:
+    image: postgres:16-alpine
+    container_name: notesharing-notes-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: notesdb
+      POSTGRES_USER: notes_user
+      POSTGRES_PASSWORD: notes_pass
+    ports:
+      - "5433:5432"
+    volumes:
+      - notes-db-data:/var/lib/postgresql/data
+
+  notes-cache:
+    image: redis:7-alpine
+    container_name: notesharing-notes-cache
+    restart: unless-stopped
+    ports:
+    - "6380:6379"
+    volumes:
+    - notes-cache-data:/data
+
+  notes-logs-es:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
+    container_name: notesharing-logs-es
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    volumes:
+      - notes-logs-es-data:/usr/share/elasticsearch/data
+
+  notes-logs-kibana:
+    image: docker.elastic.co/kibana/kibana:8.15.0
+    container_name: notesharing-logs-kibana
+    restart: unless-stopped
+    environment:
+      - ELASTICSEARCH_HOSTS=http://notes-logs-es:9200
+    ports:
+      - "5601:5601"
+    depends_on:
+      - notes-logs-es
+
+  keycloak-db:
+    image: postgres:16-alpine
+    container_name: notesharing-keycloak-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: keycloak_pass
+    volumes:
+      - keycloak-db-data:/var/lib/postgresql/data
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: notesharing-keycloak
+    restart: unless-stopped
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak_pass
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./keycloak-import:/opt/keycloak/data/import
+    depends_on:
+      - keycloak-db
+
+  files-storage:
+    image: minio/minio:latest
+    container_name: notesharing-files-storage
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9100:9000"
+      - "9101:9001"
+    volumes:
+      - files-storage-data:/data
+
+  warehouse-db:
+    image: postgres:16-alpine
+    container_name: notesharing-warehouse-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: warehouse
+      POSTGRES_USER: warehouse_user
+      POSTGRES_PASSWORD: warehouse_pass
+    ports:
+      - "5434:5432"
+    volumes:
+      - warehouse-db-data:/var/lib/postgresql/data
+
+  # --- Applications .NET ---
+
+  notes-api:
+    build:
+      context: .
+      dockerfile: src/Services/Notes/Notes.Api/Dockerfile
+    container_name: notesharing-notes-api
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__NotesDb: "Host=notes-db;Port=5432;Database=notesdb;Username=notes_user;Password=notes_pass"
+      ConnectionStrings__NotesCache: "notes-cache:6379,abortConnect=false"
+      Elasticsearch__Uri: "http://notes-logs-es:9200"
+      Keycloak__Authority: "http://keycloak:8080/realms/notesharing"
+    depends_on:
+      - notes-db
+      - notes-cache
+      - notes-logs-es
+      - keycloak
+
+  auth-api:
+    build:
+      context: .
+      dockerfile: src/Services/Auth/Auth.Api/Dockerfile
+    container_name: notesharing-auth-api
+    restart: unless-stopped
+    environment:
+      Keycloak__ServerUrl: "http://keycloak:8080"
+      Keycloak__Realm: "notesharing"
+      Keycloak__ClientId: "notesharing-api"
+      Keycloak__ClientSecret: "dev-client-secret-change-me"
+      Keycloak__AdminUser: "admin"
+      Keycloak__AdminPassword: "admin"
+    depends_on:
+      - keycloak
+
+  files-api:
+    build:
+      context: .
+      dockerfile: src/Services/Files/Files.Api/Dockerfile
+    container_name: notesharing-files-api
+    restart: unless-stopped
+    environment:
+      Minio__Endpoint: "files-storage:9000"
+      Minio__AccessKey: "minioadmin"
+      Minio__SecretKey: "minioadmin"
+      Minio__Bucket: "notes-files"
+      Minio__UseSSL: "false"
+      Keycloak__Authority: "http://keycloak:8080/realms/notesharing"
+    depends_on:
+      - files-storage
+      - keycloak
+
+  apigateway:
+    build:
+      context: .
+      dockerfile: src/Gateway/ApiGateway/Dockerfile
+    container_name: notesharing-gateway
+    restart: unless-stopped
+    environment:
+      ReverseProxy__Clusters__notes-cluster__Destinations__d1__Address: "http://notes-api:8080"
+      ReverseProxy__Clusters__auth-cluster__Destinations__d1__Address: "http://auth-api:8080"
+      ReverseProxy__Clusters__files-cluster__Destinations__d1__Address: "http://files-api:8080"
+    ports:
+      - "8000:8080"
+    depends_on:
+      - notes-api
+      - auth-api
+      - files-api
+
+  webapp:
+    build:
+      context: .
+      dockerfile: src/Frontend/WebApp/Dockerfile
+    container_name: notesharing-webapp
+    restart: unless-stopped
+    environment:
+      Gateway__BaseUrl: "http://apigateway:8080"
+    ports:
+      - "8090:8080"
+    depends_on:
+      - apigateway
+
+  warehouse-worker:
+    build:
+      context: .
+      dockerfile: src/Warehouse/Warehouse.Worker/Dockerfile
+    container_name: notesharing-warehouse-worker
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__Source: "Host=notes-db;Port=5432;Database=notesdb;Username=notes_user;Password=notes_pass"
+      ConnectionStrings__Warehouse: "Host=warehouse-db;Port=5432;Database=warehouse;Username=warehouse_user;Password=warehouse_pass"
+      Etl__IntervalSeconds: "30"
+    depends_on:
+      - notes-db
+      - warehouse-db
+
+volumes:
+  notes-db-data:
+  notes-cache-data:
+  notes-logs-es-data:
+  keycloak-db-data:
+  files-storage-data:
+  warehouse-db-data:

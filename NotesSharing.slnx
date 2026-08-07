@@ -1,0 +1,44 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Frontend/">
+    <Project Path="src/Frontend/WebApp/WebApp.csproj" />
+  </Folder>
+  <Folder Name="/src/Gateway/">
+    <Project Path="src/Gateway/ApiGateway/ApiGateway.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/" />
+  <Folder Name="/src/Services/Auth/">
+    <Project Path="src/Services/Auth/Auth.Api/Auth.Api.csproj" />
+    <Project Path="src/Services/Auth/Auth.Application/Auth.Application.csproj" />
+    <Project Path="src/Services/Auth/Auth.Domain/Auth.Domain.csproj" />
+    <Project Path="src/Services/Auth/Auth.Infrastructure/Auth.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Files/">
+    <Project Path="src/Services/Files/Files.Api/Files.Api.csproj" />
+    <Project Path="src/Services/Files/Files.Application/Files.Application.csproj" />
+    <Project Path="src/Services/Files/Files.Domain/Files.Domain.csproj" />
+    <Project Path="src/Services/Files/Files.Infrastructure/Files.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Notes/">
+    <Project Path="src/Services/Notes/Notes.Api/Notes.Api.csproj" />
+    <Project Path="src/Services/Notes/Notes.Application/Notes.Application.csproj" />
+    <Project Path="src/Services/Notes/Notes.Domain/Notes.Domain.csproj" />
+    <Project Path="src/Services/Notes/Notes.Infrastructure/Notes.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Warehouse/">
+    <Project Path="src/Warehouse/Warehouse.Worker/Warehouse.Worker.csproj" />
+  </Folder>
+  <Folder Name="/Éléments de solution/">
+    <File Path="docker-compose.yml" />
+    <File Path=".dockerignore" />
+  </Folder>
+  <Folder Name="/docs/">
+    <File Path="docs/RTO-RPO.md" />
+  </Folder>
+  <Folder Name="/scripts/">
+    <File Path="scripts/backup.ps1" />
+    <File Path="scripts/restore.ps1" />
+    <File Path="scripts/backup.sh" />
+    <File Path="scripts/restore.sh" />
+  </Folder>
+</Solution>
