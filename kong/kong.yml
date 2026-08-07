@@ -1,0 +1,30 @@
+_format_version: "3.0"
+
+# Kong en mode DB-less : les routes sont définies ici, pas dans une base.
+# strip_path: false => Kong transmet le chemin complet (/api/notes) au microservice,
+# qui l'attend tel quel (contrôleurs [Route("api/[controller]")]).
+
+services:
+  - name: auth-service
+    url: http://auth-api:8080
+    routes:
+      - name: auth-route
+        paths:
+          - /api/auth
+        strip_path: false
+
+  - name: notes-service
+    url: http://notes-api:8080
+    routes:
+      - name: notes-route
+        paths:
+          - /api/notes
+        strip_path: false
+
+  - name: files-service
+    url: http://files-api:8080
+    routes:
+      - name: files-route
+        paths:
+          - /api/files
+        strip_path: false

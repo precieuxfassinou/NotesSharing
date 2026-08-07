@@ -38,7 +38,7 @@ Chaque « bureau » vit dans sa propre boîte isolée (un *conteneur* Docker). L
                      └───────┬────────┘
                              │  tout passe par un point d'entrée unique
                      ┌───────▼────────┐
-                     │  API Gateway   │  YARP (aiguilleur de requêtes)
+                     │  API Gateway   │  Kong (aiguilleur de requêtes)
                      └──┬────┬─────┬──┘
              /auth/*    │    │/notes/* │/files/*
               ┌─────────▼┐ ┌─▼───────┐ ┌▼─────────┐
@@ -104,7 +104,7 @@ Au premier démarrage sur une machine neuve, tout se met en place automatiquemen
 | Brique | Rôle | Techno |
 |---|---|---|
 | Frontend | Interface web | Blazor (ASP.NET Core, .NET 10) |
-| API Gateway | Point d'entrée unique, routage | YARP |
+| API Gateway | Point d'entrée unique, routage | Kong (mode DB-less) |
 | Microservice Auth | Inscription / connexion | ASP.NET Core + Keycloak |
 | Microservice Notes | CRUD des notes | ASP.NET Core + PostgreSQL + cache Redis |
 | Microservice Files | Dépôt / téléchargement des fiches | ASP.NET Core + MinIO (stockage objet S3) |
@@ -121,6 +121,7 @@ Au premier démarrage sur une machine neuve, tout se met en place automatiquemen
 NotesSharing/
 ├── docker-compose.yml         Orchestration de tous les services
 ├── keycloak-import/           Realm Keycloak exporté (réimporté au démarrage)
+├── kong/kong.yml              Configuration de la gateway Kong (DB-less)
 ├── docs/
 │   └── RTO-RPO.md             Plan de reprise + stratégie de sauvegarde
 ├── scripts/
@@ -128,7 +129,7 @@ NotesSharing/
 │   └── restore.ps1 / .sh      Restauration
 └── src/
     ├── Frontend/WebApp/               Interface Blazor
-    ├── Gateway/ApiGateway/            Passerelle YARP
+    ├── Gateway/ApiGateway/            Gateway YARP initiale (remplacée par Kong)
     ├── Services/
     │   ├── Auth/   (Domain/Application/Infrastructure/Api)
     │   ├── Notes/  (Domain/Application/Infrastructure/Api)
