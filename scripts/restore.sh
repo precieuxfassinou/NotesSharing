@@ -22,7 +22,9 @@ docker cp "$FULL/keycloak-db.sql" notesharing-keycloak-db:/tmp/keycloak-db.sql
 docker exec notesharing-keycloak-db psql -U keycloak -d keycloak -f /tmp/keycloak-db.sql
 
 echo "== Restauration MinIO (bucket notes-files) =="
-MC_ENV="MC_HOST_dst=http://minioadmin:minioadmin@files-storage:9000"
+MINIO_USER="$(docker exec notesharing-files-storage printenv MINIO_ROOT_USER)"
+MINIO_PASS="$(docker exec notesharing-files-storage printenv MINIO_ROOT_PASSWORD)"
+MC_ENV="MC_HOST_dst=http://$MINIO_USER:$MINIO_PASS@files-storage:9000"
 docker run --rm --network "$NETWORK" -e "$MC_ENV" minio/mc mb --ignore-existing dst/notes-files >/dev/null
 docker run --rm --network "$NETWORK" -e "$MC_ENV" -v "$FULL/minio:/backup" minio/mc mirror --overwrite --quiet /backup dst/notes-files
 

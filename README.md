@@ -1,44 +1,48 @@
-# Cahier — plateforme de partage de notes de cours
+# Cahier: a course notes sharing platform
 
-Une application web où des étudiants déposent leurs notes de cours (avec la fiche PDF associée) et les retrouvent, classées par matière. Le projet est surtout une démonstration d'**architecture** : une application découpée en petits services indépendants, sécurisée, observable, sauvegardable, et qui démarre **d'une seule commande**.
+*[Version française](README.fr.md)*
 
----
+A web application where students upload their course notes (with an optional PDF handout) and find them again, sorted by subject. The project is mainly an **architecture** exercise: an application split into small independent services, secured, observable, backed up, and started with **a single command**.
 
-## En deux mots (pour tout le monde)
-
-Imaginez l'application comme un petit immeuble de bureaux plutôt qu'une seule grande pièce :
-
-- un **accueil** unique par lequel tout passe (l'*API Gateway*) ;
-- trois **bureaux spécialisés** qui ne font chacun qu'une chose : gérer les **comptes**, gérer les **notes**, gérer les **fichiers** ;
-- un **vigile** qui vérifie l'identité de chacun (Keycloak) ;
-- des **archives** (bases de données), un **entrepôt** (stockage des fichiers), un **tableau de bord** de surveillance (les logs), et un **service de statistiques**.
-
-Chaque « bureau » vit dans sa propre boîte isolée (un *conteneur* Docker). L'intérêt : on peut les développer, les redémarrer et les remplacer séparément, sans casser le reste.
+Built as an academic project during the first year of my Master's in Software Engineering at ISI Dakar (2025-2026).
 
 ---
 
-## Ce que fait l'application
+## In short
 
-- **Créer un compte / se connecter** (identité gérée par un vrai fournisseur d'identité).
-- **Déposer une note** : titre, matière, description, et une **fiche de cours** optionnelle (PDF ou image).
-- **Consulter les notes** déposées, avec la date et le lien de téléchargement de la fiche.
-- **Parcourir par matière** : voir la liste des matières, cliquer sur l'une, lire toutes ses notes.
-- En coulisses : **statistiques** automatiques (nombre de notes par matière, par auteur…) calculées en continu.
+Think of the application as a small office building rather than one large room:
+
+- a single **front desk** that every request goes through (the *API Gateway*);
+- three **specialised offices**, each doing one thing only: managing **accounts**, managing **notes**, managing **files**;
+- a **security guard** who checks everyone's identity (Keycloak);
+- **archives** (databases), a **warehouse** (file storage), a **monitoring dashboard** (logs) and a **statistics service**.
+
+Each office lives in its own isolated box (a Docker *container*). They can be developed, restarted and replaced separately without breaking the rest.
 
 ---
 
-## Comment c'est construit
+## What the application does
+
+- **Sign up and log in** (identity handled by a real identity provider).
+- **Upload a note**: title, subject, description, and an optional **course handout** (PDF or image).
+- **Browse uploaded notes**, with their date and a download link for the handout.
+- **Browse by subject**: list the subjects, open one, read all its notes.
+- Behind the scenes: **statistics** (notes per subject, per author, and so on) recomputed continuously.
+
+---
+
+## How it is built
 
 ```
-                         Navigateur
+                         Browser
                              │
                      ┌───────▼────────┐
-                     │   Frontend     │  Blazor (interface web)
+                     │   Frontend     │  Blazor (web UI)
                      │   (webapp)     │
                      └───────┬────────┘
-                             │  tout passe par un point d'entrée unique
+                             │  single entry point
                      ┌───────▼────────┐
-                     │  API Gateway   │  Kong (aiguilleur de requêtes)
+                     │  API Gateway   │  Kong (request routing)
                      └──┬────┬─────┬──┘
              /auth/*    │    │/notes/* │/files/*
               ┌─────────▼┐ ┌─▼───────┐ ┌▼─────────┐
@@ -47,124 +51,134 @@ Chaque « bureau » vit dans sa propre boîte isolée (un *conteneur* Docker). L
                    │            │           │
              ┌─────▼───┐  ┌─────▼────┐ ┌────▼─────┐
              │Keycloak │  │PostgreSQL│ │  MinIO   │
-             │(+ base) │  │ + Redis  │ │(fichiers)│
+             │(+ db)   │  │ + Redis  │ │ (files)  │
              └─────────┘  └──────────┘ └──────────┘
 
-   Transverse :  Serilog → Elasticsearch → Kibana   (surveillance / logs)
-                 Warehouse Worker → PostgreSQL DW     (statistiques)
+   Cross-cutting:  Serilog > Elasticsearch > Kibana   (monitoring / logs)
+                   Warehouse Worker > PostgreSQL DW    (statistics)
 ```
 
-**Pourquoi ce découpage ?** Chaque microservice suit l'**architecture Onion** (4 couches : Domain, Application, Infrastructure, Api) : le cœur métier ne dépend de rien, la technique (base de données, stockage…) est branchée « autour ». Cela rend le code testable et remplaçable. L'*API Gateway* offre une porte unique au frontend, qui n'a pas à connaître l'adresse de chaque service.
+**Why this split?** Each microservice follows the **Onion architecture** (4 layers: Domain, Application, Infrastructure, Api): the business core depends on nothing, and the technical parts (database, storage) are plugged in around it. This keeps the code testable and replaceable. The *API Gateway* gives the frontend a single door, so it does not need to know the address of each service.
 
 ---
 
-## Prérequis
+## Requirements
 
-Une seule chose à installer : **[Docker Desktop](https://www.docker.com/products/docker-desktop/)** (Windows, macOS ou Linux).
-Pas besoin d'installer .NET, PostgreSQL, Keycloak, etc. — tout est fourni dans les conteneurs.
+Only one thing to install: **[Docker Desktop](https://www.docker.com/products/docker-desktop/)** (Windows, macOS or Linux).
+No need to install .NET, PostgreSQL or Keycloak: everything runs in containers.
 
 ---
 
-## Démarrer en une commande
+## Getting started
 
-Depuis la racine du projet :
+From the project root, create your local environment file once:
+
+```bash
+cp .env.example .env          # Linux / macOS
+copy .env.example .env        # Windows
+```
+
+`.env.example` contains development values only. `.env` is ignored by Git.
+
+Then start everything:
 
 ```bash
 docker compose up -d --build
 ```
 
-La **première fois**, Docker télécharge les images et compile les applications : comptez plusieurs minutes. Les fois suivantes, c'est quasi instantané.
+The **first time**, Docker downloads the images and builds the applications, which takes several minutes. After that, startup is almost instant.
 
-Pour vérifier que tout tourne :
+To check that everything is running:
 
 ```bash
 docker compose ps
 ```
 
-Au premier démarrage sur une machine neuve, tout se met en place automatiquement : les bases créent leur schéma, Keycloak **réimporte** le realm de sécurité (comptes inclus), et le stockage se prépare. Aucune configuration manuelle.
+On a fresh machine, everything sets itself up on first start: the databases create their schema, Keycloak **imports** the security realm (test accounts included) and generates its signing keys, and the storage is prepared. No manual configuration is needed.
 
 ---
 
-## Les points d'accès
+## Access points
 
-| Service | Adresse | Identifiants |
+| Service | Address | Credentials |
 |---|---|---|
-| **Application** (frontend) | http://localhost:8090 | `etudiant1` / `etudiant1` |
-| API Gateway (Kong) | http://localhost:8000 | — |
-| Kong Manager (interface de la gateway, lecture seule) | http://localhost:8002 | — |
-| Console d'administration Keycloak | http://localhost:8080 | `admin` / `admin` |
-| Kibana (visualisation des logs) | http://localhost:5601 | — |
-| Console MinIO (fichiers stockés) | http://localhost:9101 | `minioadmin` / `minioadmin` |
+| **Application** (frontend) | http://localhost:8090 | test account `etudiant1` / `etudiant1` |
+| API Gateway (Kong) | http://localhost:8000 | none |
+| Kong Manager (gateway UI, read only) | http://localhost:8002 | none |
+| Keycloak admin console | http://localhost:8080 | `admin` / value of `KEYCLOAK_ADMIN_PASSWORD` in `.env` |
+| Kibana (logs) | http://localhost:5601 | none |
+| MinIO console (stored files) | http://localhost:9101 | values of `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` in `.env` |
 
-**Pour utiliser l'application** : ouvrez http://localhost:8090, connectez-vous avec `etudiant1` / `etudiant1`, créez une note (avec ou sans fiche), puis explorez l'onglet « Matières ».
+**To use the application**: open http://localhost:8090, log in as `etudiant1` / `etudiant1`, create a note (with or without a handout), then open the "Matières" (subjects) tab.
 
 ---
 
-## La stack technique
+## Tech stack
 
-| Brique | Rôle | Techno |
+| Component | Role | Technology |
 |---|---|---|
-| Frontend | Interface web | Blazor (ASP.NET Core, .NET 10) |
-| API Gateway | Point d'entrée unique, routage | Kong (mode DB-less) |
-| Microservice Auth | Inscription / connexion | ASP.NET Core + Keycloak |
-| Microservice Notes | CRUD des notes | ASP.NET Core + PostgreSQL + cache Redis |
-| Microservice Files | Dépôt / téléchargement des fiches | ASP.NET Core + MinIO (stockage objet S3) |
-| Identité | Comptes, jetons JWT | Keycloak |
-| Observabilité | Logs centralisés | Serilog → Elasticsearch → Kibana |
-| Datawarehouse | Agrégats / statistiques | PostgreSQL + worker ETL .NET |
-| Conteneurisation | Orchestration de tout | Docker Compose |
+| Frontend | Web UI | Blazor (ASP.NET Core, .NET 10) |
+| API Gateway | Single entry point, routing | Kong (DB-less mode) |
+| Auth microservice | Sign up / log in | ASP.NET Core + Keycloak |
+| Notes microservice | Notes CRUD | ASP.NET Core + PostgreSQL + Redis cache |
+| Files microservice | Handout upload / download | ASP.NET Core + MinIO (S3 object storage) |
+| Identity | Accounts, JWT tokens | Keycloak |
+| Observability | Centralised logs | Serilog, Elasticsearch, Kibana |
+| Data warehouse | Aggregates / statistics | PostgreSQL + .NET ETL worker |
+| Containers | Orchestration | Docker Compose |
 
 ---
 
-## Structure du projet
+## Project structure
 
 ```
 NotesSharing/
-├── docker-compose.yml         Orchestration de tous les services
-├── keycloak-import/           Realm Keycloak exporté (réimporté au démarrage)
-├── kong/kong.yml              Configuration de la gateway Kong (DB-less)
+├── docker-compose.yml         Orchestration of all services
+├── .env.example               Development credentials (copy to .env)
+├── keycloak-import/           Exported Keycloak realm (imported on startup)
+├── kong/kong.yml              Kong gateway configuration (DB-less)
 ├── docs/
-│   └── RTO-RPO.md             Plan de reprise + stratégie de sauvegarde
+│   └── RTO-RPO.md             Recovery plan and backup strategy (in French)
 ├── scripts/
-│   ├── backup.ps1 / .sh       Sauvegarde bases + fichiers
-│   └── restore.ps1 / .sh      Restauration
+│   ├── backup.ps1 / .sh       Back up databases and files
+│   └── restore.ps1 / .sh      Restore
 └── src/
-    ├── Frontend/WebApp/               Interface Blazor
-    ├── Gateway/ApiGateway/            Gateway YARP initiale (remplacée par Kong)
+    ├── Frontend/WebApp/               Blazor UI
+    ├── Gateway/ApiGateway/            First YARP gateway (replaced by Kong)
     ├── Services/
     │   ├── Auth/   (Domain/Application/Infrastructure/Api)
     │   ├── Notes/  (Domain/Application/Infrastructure/Api)
     │   └── Files/  (Domain/Application/Infrastructure/Api)
-    └── Warehouse/Warehouse.Worker/    Worker ETL du datawarehouse
+    └── Warehouse/Warehouse.Worker/    Data warehouse ETL worker
 ```
 
 ---
 
-## Sauvegarde et restauration
+## Backup and restore
 
-La stratégie complète (objectifs RTO/RPO, quoi est sauvegardé et pourquoi) est décrite dans **[`docs/RTO-RPO.md`](docs/RTO-RPO.md)**.
+The full strategy (RTO/RPO targets, what is backed up and why) is described in **[`docs/RTO-RPO.md`](docs/RTO-RPO.md)**.
 
-Sauvegarder les bases PostgreSQL et les fiches MinIO dans un dossier horodaté :
+Back up the PostgreSQL databases and the MinIO handouts into a timestamped folder:
 
 ```powershell
 .\scripts\backup.ps1        # Windows
 ./scripts/backup.sh         # Linux / macOS
 ```
 
-Restaurer depuis une sauvegarde :
+Restore from a backup:
 
 ```powershell
-.\scripts\restore.ps1 -Backup .\backups\AAAAMMJJ-HHMMSS     # Windows
-./scripts/restore.sh ./backups/AAAAMMJJ-HHMMSS              # Linux / macOS
+.\scripts\restore.ps1 -Backup .\backups\YYYYMMDD-HHMMSS     # Windows
+./scripts/restore.sh ./backups/YYYYMMDD-HHMMSS              # Linux / macOS
 
-docker compose restart keycloak      # obligatoire après restauration de la base Keycloak
+docker compose restart keycloak      # required after restoring the Keycloak database
 ```
 
 ---
 
-## Le datawarehouse
+## Data warehouse
 
-Un second PostgreSQL (`warehouse-db`) séparé de la base opérationnelle, rempli en continu par un **worker ETL** qui recalcule les agrégats toutes les 30 secondes. Pour consulter les statistiques :
+A second PostgreSQL (`warehouse-db`), separate from the operational database, filled continuously by an **ETL worker** that recomputes the aggregates every 30 seconds. To query the statistics:
 
 ```bash
 docker exec notesharing-warehouse-db psql -U warehouse_user -d warehouse -c "SELECT * FROM notes_par_matiere ORDER BY nombre DESC;"
@@ -173,24 +187,24 @@ docker exec notesharing-warehouse-db psql -U warehouse_user -d warehouse -c "SEL
 
 ---
 
-## Arrêter / réinitialiser
+## Stop and reset
 
 ```bash
-docker compose stop                  # arrêter sans rien perdre
-docker compose down                  # arrêter et supprimer les conteneurs (données conservées)
-docker compose down -v               # tout supprimer, y compris les données (remise à zéro)
+docker compose stop                  # stop without losing anything
+docker compose down                  # stop and remove the containers (data kept)
+docker compose down -v               # remove everything, data included (full reset)
 ```
 
-Après un `down -v`, un simple `docker compose up -d --build` reconstruit tout à partir de zéro — c'est la preuve que le projet est autonome et reproductible.
+After a `down -v`, a plain `docker compose up -d --build` rebuilds everything from scratch, which shows that the project is self-contained and reproducible.
 
 ---
 
-## Notes pour les développeurs
+## Developer notes
 
-- **Migrations de base** : Notes.Api applique automatiquement ses migrations EF Core au démarrage ; une base vierge obtient son schéma seule.
-- **Sécurité Keycloak** : le realm `notesharing` (client + utilisateur de test) est exporté dans `keycloak-import/` et réimporté via `--import-realm` s'il n'existe pas encore.
-- **Reconstruire un seul service** : `docker compose up -d --build <service>` (ex. `notes-api`, `webapp`, `warehouse-worker`).
-- **Voir les logs d'un service** : `docker compose logs -f <service>`.
-- **Configuration** : en local, les services visent `localhost` ; dans Docker, les adresses sont surchargées par variables d'environnement dans `docker-compose.yml` (les services se joignent par leurs noms de conteneurs).
+- **Database migrations**: Notes.Api applies its EF Core migrations on startup, so an empty database gets its schema on its own.
+- **Keycloak**: the `notesharing` realm (client and test users) is exported in `keycloak-import/` and imported with `--import-realm` if it does not exist yet. Signing keys are not versioned: Keycloak generates them on first import.
+- **Rebuild a single service**: `docker compose up -d --build <service>` (for example `notes-api`, `webapp`, `warehouse-worker`).
+- **Follow a service's logs**: `docker compose logs -f <service>`.
+- **Configuration**: run locally, the services point to `localhost`; in Docker, addresses and credentials are overridden by environment variables in `docker-compose.yml` (services reach each other by container name).
 
-> Les identifiants de ce dépôt (mots de passe, secret client) sont volontairement simples et versionnés pour faciliter la reprise. Dans un contexte réel, ils seraient sortis en secrets d'environnement.
+> Credentials live in `.env`, which is not versioned. The values in `.env.example` and the client secret in the realm file are development values only. Change them before exposing the stack anywhere outside your machine.

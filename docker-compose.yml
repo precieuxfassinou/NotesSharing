@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: notesdb
       POSTGRES_USER: notes_user
-      POSTGRES_PASSWORD: notes_pass
+      POSTGRES_PASSWORD: ${NOTES_DB_PASSWORD}
     ports:
       - "5433:5432"
     volumes:
@@ -52,7 +52,7 @@ services:
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: keycloak
-      POSTGRES_PASSWORD: keycloak_pass
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
     volumes:
       - keycloak-db-data:/var/lib/postgresql/data
 
@@ -63,11 +63,11 @@ services:
     command: start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
       KC_DB_USERNAME: keycloak
-      KC_DB_PASSWORD: keycloak_pass
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
     ports:
       - "8080:8080"
     volumes:
@@ -81,8 +81,8 @@ services:
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
     ports:
       - "9100:9000"
       - "9101:9001"
@@ -96,7 +96,7 @@ services:
     environment:
       POSTGRES_DB: warehouse
       POSTGRES_USER: warehouse_user
-      POSTGRES_PASSWORD: warehouse_pass
+      POSTGRES_PASSWORD: ${WAREHOUSE_DB_PASSWORD}
     ports:
       - "5434:5432"
     volumes:
@@ -111,7 +111,7 @@ services:
     container_name: notesharing-notes-api
     restart: unless-stopped
     environment:
-      ConnectionStrings__NotesDb: "Host=notes-db;Port=5432;Database=notesdb;Username=notes_user;Password=notes_pass"
+      ConnectionStrings__NotesDb: "Host=notes-db;Port=5432;Database=notesdb;Username=notes_user;Password=${NOTES_DB_PASSWORD}"
       ConnectionStrings__NotesCache: "notes-cache:6379,abortConnect=false"
       Elasticsearch__Uri: "http://notes-logs-es:9200"
       Keycloak__Authority: "http://keycloak:8080/realms/notesharing"
@@ -131,9 +131,9 @@ services:
       Keycloak__ServerUrl: "http://keycloak:8080"
       Keycloak__Realm: "notesharing"
       Keycloak__ClientId: "notesharing-api"
-      Keycloak__ClientSecret: "dev-client-secret-change-me"
+      Keycloak__ClientSecret: "${KEYCLOAK_CLIENT_SECRET}"
       Keycloak__AdminUser: "admin"
-      Keycloak__AdminPassword: "admin"
+      Keycloak__AdminPassword: "${KEYCLOAK_ADMIN_PASSWORD}"
     depends_on:
       - keycloak
 
@@ -145,8 +145,8 @@ services:
     restart: unless-stopped
     environment:
       Minio__Endpoint: "files-storage:9000"
-      Minio__AccessKey: "minioadmin"
-      Minio__SecretKey: "minioadmin"
+      Minio__AccessKey: "${MINIO_ROOT_USER}"
+      Minio__SecretKey: "${MINIO_ROOT_PASSWORD}"
       Minio__Bucket: "notes-files"
       Minio__UseSSL: "false"
       Keycloak__Authority: "http://keycloak:8080/realms/notesharing"
@@ -197,8 +197,8 @@ services:
     container_name: notesharing-warehouse-worker
     restart: unless-stopped
     environment:
-      ConnectionStrings__Source: "Host=notes-db;Port=5432;Database=notesdb;Username=notes_user;Password=notes_pass"
-      ConnectionStrings__Warehouse: "Host=warehouse-db;Port=5432;Database=warehouse;Username=warehouse_user;Password=warehouse_pass"
+      ConnectionStrings__Source: "Host=notes-db;Port=5432;Database=notesdb;Username=notes_user;Password=${NOTES_DB_PASSWORD}"
+      ConnectionStrings__Warehouse: "Host=warehouse-db;Port=5432;Database=warehouse;Username=warehouse_user;Password=${WAREHOUSE_DB_PASSWORD}"
       Etl__IntervalSeconds: "30"
     depends_on:
       - notes-db

@@ -1,12 +1,12 @@
-# Plan de reprise d'activité — RTO / RPO
+# Plan de reprise d'activité : RTO / RPO
 
 Plateforme de partage de notes de cours (microservices ASP.NET Core + Docker). Ce document définit les objectifs de reprise, la stratégie de sauvegarde, et les procédures de restauration.
 
 ## Définitions
 
-**RPO — *Recovery Point Objective*** : la quantité maximale de données que l'on accepte de perdre, exprimée en temps. Un RPO de 24 h signifie qu'après un incident, on peut perdre jusqu'à une journée de données (celles créées depuis la dernière sauvegarde).
+**RPO (*Recovery Point Objective*)** : la quantité maximale de données que l'on accepte de perdre, exprimée en temps. Un RPO de 24 h signifie qu'après un incident, on peut perdre jusqu'à une journée de données (celles créées depuis la dernière sauvegarde).
 
-**RTO — *Recovery Time Objective*** : la durée maximale d'indisponibilité acceptable, c'est-à-dire le temps pour remettre le service en marche après un incident.
+**RTO (*Recovery Time Objective*)** : la durée maximale d'indisponibilité acceptable, c'est-à-dire le temps pour remettre le service en marche après un incident.
 
 ## Les magasins de données
 
@@ -17,8 +17,8 @@ Le système comporte plusieurs stockages, de criticité inégale. Seuls ceux qui
 | `notes-db` (PostgreSQL) | Notes de cours (titre, matière, description, auteur, référence de fiche) | Oui | **Oui** |
 | `keycloak-db` (PostgreSQL) | Identités : realm, client, utilisateurs, mots de passe | Oui | **Oui** |
 | `files-storage` (MinIO) | Fiches de cours (PDF, images) | Oui | **Oui** |
-| `notes-cache` (Redis) | Cache de la liste des notes | Non | Non — reconstruit automatiquement depuis `notes-db` |
-| `notes-logs-es` (Elasticsearch) | Logs applicatifs (observabilité) | Non | Non — perte tolérée, ne bloque pas le service |
+| `notes-cache` (Redis) | Cache de la liste des notes | Non | Non, reconstruit automatiquement depuis `notes-db` |
+| `notes-logs-es` (Elasticsearch) | Logs applicatifs (observabilité) | Non | Non, perte tolérée, ne bloque pas le service |
 
 Ce qui n'est **pas** sauvegardé l'est par choix : le cache Redis se régénère au premier appel après un redémarrage, et les logs ELK servent l'observabilité, pas le fonctionnement. Les **images applicatives** ne sont pas non plus sauvegardées : elles se reconstruisent depuis le code source via `docker compose build`.
 
@@ -62,7 +62,7 @@ Un dossier `backups/<horodatage>/` est créé. Copiez-le sur un support distinct
 En cas d'incident, sur une machine où le stack est démarré :
 
 ```powershell
-# Windows — remplacer par le dossier de sauvegarde voulu
+# Windows : remplacer par le dossier de sauvegarde voulu
 .\scripts\restore.ps1 -Backup .\backups\20260807-214000
 ```
 ```bash

@@ -13,3 +13,6 @@ backups/
 # Divers OS
 .DS_Store
 Thumbs.db
+
+# Local environment (secrets)
+.env

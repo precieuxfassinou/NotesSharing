@@ -18,7 +18,9 @@ docker cp notesharing-keycloak-db:/tmp/keycloak-db.sql "$dir\keycloak-db.sql"
 Write-Host "== Sauvegarde MinIO (bucket notes-files) =="
 $minioDir = Join-Path $dir "minio"
 New-Item -ItemType Directory -Force -Path $minioDir | Out-Null
-$mcEnv = "MC_HOST_src=http://minioadmin:minioadmin@files-storage:9000"
+$minioUser = (docker exec notesharing-files-storage printenv MINIO_ROOT_USER).Trim()
+$minioPass = (docker exec notesharing-files-storage printenv MINIO_ROOT_PASSWORD).Trim()
+$mcEnv = "MC_HOST_src=http://${minioUser}:${minioPass}@files-storage:9000"
 docker run --rm --network $network -e $mcEnv minio/mc mb --ignore-existing src/notes-files | Out-Null
 docker run --rm --network $network -e $mcEnv -v "${minioDir}:/backup" minio/mc mirror --overwrite --quiet src/notes-files /backup
 
